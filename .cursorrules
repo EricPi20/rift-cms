@@ -1,0 +1,133 @@
+# RIFT B2B Collection System - Cursor Rules
+
+## Project Overview
+RIFT (Risk Intelligence for Financial Tracking) is a B2B collection management system for Globe Telecom. React + FastAPI + SQLite (migrates to Databricks).
+
+## Tech Stack
+- Frontend: React 18, TypeScript, Vite, TanStack Query/Table, Zustand, shadcn/ui, Tailwind, Recharts
+- Backend: Python 3.11+, FastAPI, SQLAlchemy, SQLite, Anthropic Claude API
+- Auth: JWT tokens
+
+## Brand Colors
+```css
+--navy: #1E3A5F;      /* Primary, sidebar, headers */
+--yellow: #FFD100;    /* Accent, CTAs */
+--cyan: #4ABFED;      /* Links, icons, charts */
+--green: #10B981;     /* Success */
+--amber: #F59E0B;     /* Warning, LOAR 1-Year */
+--red: #EF4444;       /* Danger, LOAR 2-Year */
+```
+
+## 9 User Roles
+1. ADMIN - Full access
+2. MANAGEMENT - Read-only all data
+3. SALES_CLUSTER_HEAD - Oversees Sales Heads
+4. COLLECTION_CLUSTER_HEAD - Oversees Collection Leads
+5. SALES_HEAD - Manages Account Managers
+6. LEAD - Manages Collection Analysts
+7. ACCOUNT_MANAGER - Relationship manager
+8. ANALYST - Frontline collector
+9. BILLING_ANALYST - Processes billing requests
+
+## Visibility Rules
+- ADMIN/MANAGEMENT: See all
+- SALES_CLUSTER_HEAD: See accounts under Sales Heads → AMs
+- COLLECTION_CLUSTER_HEAD: See accounts under Leads → Analysts
+- SALES_HEAD: See accounts of their AMs
+- LEAD: See team's assigned accounts
+- ACCOUNT_MANAGER: See own accounts
+- ANALYST: See assigned accounts only
+- BILLING_ANALYST: See requests only
+
+## Inter-Role Requests
+```
+ANALYST → BILLING_ANALYST: CORRECT_EMAIL, RESEND_BILL, POST_PAYMENT
+ANALYST → ACCOUNT_MANAGER: REQUEST_INFO
+ACCOUNT_MANAGER → ANALYST: UPDATE_ACCOUNT
+```
+
+## Key Tables
+- users, teams, clusters
+- accounts, account_assignments
+- collection_activities, promises_to_pay
+- payment_arrangements, arrangement_installments
+- requests, request_comments
+- chat_conversations, chat_messages
+
+## API Patterns
+```python
+# FastAPI endpoint pattern
+@router.get("", response_model=ListResponse)
+async def list_items(
+    filters: Filters = Depends(),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    # Apply visibility based on current_user.role
+    return service.list_items(db, current_user, filters)
+```
+
+```typescript
+// React Query pattern
+const { data, isLoading } = useQuery({
+  queryKey: ['items', filters],
+  queryFn: () => api.items.list(filters),
+});
+```
+
+## Component Patterns
+```tsx
+// shadcn/ui + Tailwind
+<Card className="bg-white rounded-lg shadow-sm p-6">
+  <CardHeader>
+    <CardTitle className="text-navy text-lg font-semibold">Title</CardTitle>
+  </CardHeader>
+  <CardContent>...</CardContent>
+</Card>
+
+// Badge variants
+<Badge variant="enterprise">Enterprise</Badge>  // Navy bg
+<Badge variant="risk-high">HIGH</Badge>         // Orange bg
+<Badge variant="loar-2yr">LOAR 2-Year</Badge>  // Red bg
+```
+
+## Business Rules
+- Arrangement approval: ≤₱500K (Lead), >₱500K (Sales Head)
+- Priority score: 0-100 based on overdue, DPD, risk, LOAR, broken PTPs
+- LOAR 1-Year: 180-365 days overdue
+- LOAR 2-Year: >365 days overdue
+- PTP auto-breaks if not paid by promised date
+
+## File Structure
+```
+backend/
+  app/api/       # Route handlers
+  app/models/    # SQLAlchemy models
+  app/schemas/   # Pydantic schemas
+  app/services/  # Business logic
+
+frontend/
+  src/components/  # React components
+  src/pages/       # Page components
+  src/hooks/       # Custom hooks
+  src/api/         # API client
+  src/types/       # TypeScript types
+```
+
+## Navigation by Role
+- Analyst: Dashboard, Worklist, Requests, AI Chat
+- Lead: + Team, Approvals
+- Billing Analyst: Dashboard, Request Queue
+- Cluster Heads: + Cluster Overview, Subordinates
+- Management: + Reports, All Accounts
+- Admin: + User/Team/Cluster Management
+
+## Reference Docs
+See numbered markdown files for detailed specs:
+- 01_SYSTEM_OVERVIEW.md
+- 02_ROLES_AND_PERMISSIONS.md
+- 03_DATABASE_SCHEMA.md
+- 04_API_ENDPOINTS.md
+- 05_FEATURES_AND_WORKFLOWS.md
+- 06_UI_UX_SPECIFICATIONS.md
+- 07_SAMPLE_DATA.md
